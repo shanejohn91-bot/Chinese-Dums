@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chinese Dums</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --bg: #0f0f0f;
+  --card: #1c1c1c;
+  --accent: #00c853;
+  --danger: #ff5252;
+  --text: #ffffff;
+  --muted: #aaaaaa;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.container {
+  padding: 16px;
+  max-width: 500px;
+  margin: auto;
+}
+
+h1, h2 {
+  text-align: center;
+}
+
+.card {
+  background: var(--card);
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+}
+
+input {
+  width: 100%;
+  padding: 8px;
+  margin-top: 6px;
+  background: #000;
+  color: #fff;
+  border: 1px solid #333;
+  border-radius: 6px;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 6px;
+  font-size: 16px;
+}
+
+.penalty {
+  background: var(--danger);
+  color: #fff;
+}
+
+.small {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.hidden {
+  display: none;
+}
+
+.score {
+  font-size: 18px;
+  margin-top: 6px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🀄 Chinese Dums</h1>
+
+<div id="setup">
+  <h2>Player Setup</h2>
+  <div class="card"><input placeholder="Player 1" id="p0"></div>
+  <div class="card"><input placeholder="Player 2" id="p1"></div>
+  <div class="card"><input placeholder="Player 3" id="p2"></div>
+  <div class="card"><input placeholder="Player 4" id="p3"></div>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="game" class="hidden">
+  <h2 id="roundTitle"></h2>
+  <div id="players"></div>
+  <button onclick="nextRound()">Next Round</button>
+</div>
+
+<div id="summary" class="hidden">
+  <h2>Game Summary</h2>
+  <div id="summaryList"></div>
+  <button onclick="nextGame()">Start Next Game</button>
+</div>
+
+<div id="stats" class="hidden">
+  <h2>Session Stats</h2>
+  <div id="statsList"></div>
+</div>
+
+</div>
+
+<script>
+let round = 0;
+const rounds = ["Double 6","Double 5","Double 4","Double 3","Double 2","Double 1","Double 0"];
+let players = [];
+let session = JSON.parse(localStorage.getItem("dumsSession")) || {};
+
+function startGame() {
+  players = [];
+  for (let i = 0; i < 4; i++) {
+    let name = document.getElementById("p"+i).value.trim();
+    if (!name) return alert("Enter all player names");
+    players.push({ name, score: 0 });
+    if (!session[name]) session[name] = { games: 0, total: 0 };
+  }
+  round = 0;
+  document.getElementById("setup").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  renderRound();
+}
+
+function renderRound() {
+  document.getElementById("roundTitle").innerText = 
+    `Round ${round+1} – ${rounds[round]}`;
+  let html = "";
+  players.forEach((p,i) => {
+    html += `
+    <div class="card">
+      <strong>${p.name}</strong>
+      <input type="number" min="0" placeholder="Pips left" id="pip${i}">
+      <button class="penalty" onclick="penalty(${i})">+10 Penalty</button>
+      <div class="score">Total: ${p.score}</div>
+    </div>`;
+  });
+  document.getElementById("players").innerHTML = html;
+}
+
+function penalty(i) {
+  players[i].score += 10;
+  renderRound();
+}
+
+function nextRound() {
+  players.forEach((p,i) => {
+    let val = document.getElementById("pip"+i).value;
+    p.score += Number(val || 0);
+  });
+  round++;
+  if (round < 7) renderRound();
+  else endGame();
+}
+
+function endGame() {
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("summary").classList.remove("hidden");
+  players.sort((a,b)=>a.score-b.score);
+  let html = "";
+  players.forEach((p,i)=>{
+    let tag = i===0 ? "🏆 WINNER" : i>=2 ? "❌ REPLACED" : "";
+    html += `<div class="card">${p.name}: ${p.score} ${tag}</div>`;
+    session[p.name].games++;
+    session[p.name].total += p.score;
+  });
+  document.getElementById("summaryList").innerHTML = html;
+  localStorage.setItem("dumsSession", JSON.stringify(session));
+  renderStats();
+}
+
+function nextGame() {
+  document.getElementById("summary").classList.add("hidden");
+  document.getElementById("stats").classList.remove("hidden");
+}
+
+function renderStats() {
+  let html = "";
+  let best = null;
+  for (let name in session) {
+    let avg = session[name].total / session[name].games;
+    if (!best || avg < best.avg) best = { name, avg };
+    html += `<div class="card">${name} – Avg: ${avg.toFixed(1)}</div>`;
+  }
+  html += `<div class="card"><strong>🥇 Best Player: ${best.name}</strong></div>`;
+  document.getElementById("statsList").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
